@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LK Site U Fuel Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a site register. Slim top bar with role switch, summary tiles first, then the working tables. */
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --ink:#16242b; --muted:#5d6f78; --line:#d9e0e3;
+  --accent:#0f5f73; --accent-ink:#ffffff; --accent-soft:#dcedf1; --pump:#c98a1b;
+  --good:#1d7a4c; --good-bg:#e0f2e8; --warn:#9a6200; --warn-bg:#fbeccb; --crit:#b3261e; --crit-bg:#fbe1de;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#10181c; --surface:#18242a; --ink:#e6eef1; --muted:#93a6af; --line:#2b3b43;
+    --accent:#4fb3c9; --accent-ink:#06222a; --accent-soft:#1d3841; --pump:#e0a53c;
+    --good:#6fd09b; --good-bg:#17382a; --warn:#f0bf5b; --warn-bg:#3d3013; --crit:#ff8f86; --crit-bg:#44201d;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#10181c; --surface:#18242a; --ink:#e6eef1; --muted:#93a6af; --line:#2b3b43;
+  --accent:#4fb3c9; --accent-ink:#06222a; --accent-soft:#1d3841; --pump:#e0a53c;
+  --good:#6fd09b; --good-bg:#17382a; --warn:#f0bf5b; --warn-bg:#3d3013; --crit:#ff8f86; --crit-bg:#44201d;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+h1,h2,h3{font-family:var(--display);font-weight:600;letter-spacing:.01em;margin:0;text-wrap:balance}
+h1{font-size:26px} h2{font-size:22px} h3{font-size:18px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+header.top{background:var(--surface);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-top:12px;padding-bottom:12px}
+.brand{display:flex;flex-direction:column}
+.brand small{color:var(--muted);font-size:12.5px}
+.role{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.role span{color:var(--muted);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;padding:7px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+nav.tabs{background:var(--surface);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.tabs a{padding:10px 14px;color:var(--muted);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs a[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)}
+main{padding:20px 0 48px}
+section.view{display:none;flex-direction:column;gap:18px}
+section.view.on{display:flex}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13.5px}
+.head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.tile .k{color:var(--muted);font-size:13px}
+.tile .v{font-family:var(--display);font-size:34px;font-weight:600;line-height:1.1}
+.tile .s{color:var(--muted);font-size:12.5px}
+.tile.alert{border-left:4px solid var(--crit)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:12.5px}
+td.r,th.r{text-align:right}
+tr:last-child td{border-bottom:0}
+.veh{font-weight:600}
+.sub{color:var(--muted);font-size:12.5px}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:600}
+.pill.good{background:var(--good-bg);color:var(--good)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.crit{background:var(--crit-bg);color:var(--crit)}
+.pill.lock{background:var(--accent-soft);color:var(--accent)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+svg text{fill:var(--muted);font-family:var(--body);font-size:11px}
+form.entry{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0}
+input[readonly]{opacity:.75}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:9px 16px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.small{padding:4px 10px;font-size:13px}
+.full{grid-column:1/-1}
+.err{color:var(--crit);font-size:13.5px;min-height:1.2em}
+.ok{background:var(--good-bg);color:var(--good);border-radius:8px;padding:10px 12px;font-size:14px;display:none}
+.ok.on{display:block}
+.filters{display:flex;gap:10px;flex-wrap:wrap}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:20px;width:min(460px,calc(100% - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.hide{display:none !important}
+ul.rules{margin:0;padding-left:18px;color:var(--muted);font-size:13.5px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <h1>LK Fuel Tracker · Site U</h1>
+      <small>Prototype by Jaambavantha Labs. All figures are sample data.</small>
+    </div>
+    <div class="role">
+      <span>Viewing as</span>
+      <div class="seg" id="roleSeg">
+        <button type="button" data-role="entry" aria-pressed="false">Site entry person</button>
+        <button type="button" data-role="admin" aria-pressed="true">LK admin</button>
+      </div>
+    </div>
+  </div>
+</header>
+<nav class="tabs" aria-label="Sections">
+  <div class="wrap">
+    <a href="#dashboard" data-view="dashboard">Dashboard</a>
+    <a href="#entry" data-view="entry">New entry</a>
+    <a href="#ledger" data-view="ledger">Entries</a>
+    <a href="#audit" data-view="audit">Correction log</a>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="view" id="v-dashboard">
+    <div class="head">
+      <h2>Diesel consumption</h2>
+      <div class="seg" id="periodSeg">
+        <button type="button" data-p="month" aria-pressed="true">November</button>
+        <button type="button" data-p="week" aria-pressed="false">Last 7 days</button>
+      </div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="card">
+      <div class="head"><h3>Litres issued per day</h3>
+        <div class="legend"><span><i style="background:var(--accent)"></i>Site tank</span><span><i style="background:var(--pump)"></i>Outside pump</span></div>
+      </div>
+      <div class="scroll"><div id="chart" style="min-width:640px"></div></div>
+    </div>
+    <div class="card">
+      <h3>Vehicle performance against LK's efficiency list</h3>
+      <div class="scroll"><table id="vehTable"></table></div>
+      <div class="sub">Variance is diesel issued compared with what the usage should have needed. Above 10% is flagged, above 20% needs a check.</div>
+    </div>
+  </section>
+
+  <section class="view" id="v-entry">
+    <div class="head"><h2>New entry</h2>
+      <div class="seg" id="typeSeg">
+        <button type="button" data-t="issue" aria-pressed="true">Fuel issue</button>
+        <button type="button" data-t="usage" aria-pressed="false">Daily usage</button>
+        <button type="button" data-t="receipt" aria-pressed="false">Tank receipt</button>
+      </div>
+    </div>
+    <div class="note hide" id="adminEntryNote">You are viewing as LK admin. Entries are normally made by the site entry person.</div>
+    <div class="card">
+      <form class="entry" id="entryForm" novalidate>
+        <label id="l-veh">Vehicle<select id="f-veh"></select></label>
+        <label id="l-src">Fuel source<select id="f-src"><option value="tank">Site tank</option><option value="pump">Outside pump</option></select></label>
+        <label id="l-litres">Litres<input id="f-litres" type="number" inputmode="decimal" min="0" step="0.1"></label>
+        <label id="l-rate">Rate per litre (₹)<input id="f-rate" type="number" inputmode="decimal" min="0" step="0.01"></label>
+        <label id="l-meter"><span id="meterLbl">Meter reading at fill</span><input id="f-meter" type="number" inputmode="decimal" step="0.1"></label>
+        <label id="l-open"><span id="openLbl">Opening reading (from last entry)</span><input id="f-open" type="number" readonly></label>
+        <label id="l-close"><span id="closeLbl">Closing reading</span><input id="f-close" type="number" inputmode="decimal" step="0.1"></label>
+        <label id="l-supplier">Supplier and invoice no.<input id="f-supplier" type="text"></label>
+        <label id="l-photo">Photo of meter or bill<input id="f-photo" type="file" accept="image/*"></label>
+        <div class="full err" id="formErr" role="alert"></div>
+        <div class="full row" style="justify-content:flex-start">
+          <button class="btn" type="submit">Submit and lock entry</button>
+        </div>
+        <div class="full ok" id="formOk" role="status"></div>
+      </form>
+    </div>
+    <div class="card">
+      <h3>How locking works</h3>
+      <ul class="rules">
+        <li>Once submitted, the entry person cannot edit or delete an entry. There is no edit screen for this role, and the database rejects the change even if someone tries another way.</li>
+        <li>Date, time and user are stamped by the server, not typed by the user.</li>
+        <li>Opening readings come from the last closing reading, so gaps cannot be hidden.</li>
+        <li>Only the LK admin can correct an entry, with a reason. The original value stays in the correction log.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="view" id="v-ledger">
+    <div class="head"><h2>Entries</h2>
+      <div class="filters">
+        <select id="fl-veh" aria-label="Filter by vehicle"></select>
+        <select id="fl-type" aria-label="Filter by type">
+          <option value="">All types</option><option value="issue">Fuel issue</option><option value="usage">Daily usage</option><option value="receipt">Tank receipt</option>
+        </select>
+      </div>
+    </div>
+    <div class="note" id="ledgerNote"></div>
+    <div class="card">
+      <div class="scroll"><table id="ledgerTable"></table></div>
+      <div><button class="btn ghost small" type="button" id="moreBtn">Show more</button></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-audit">
+    <div class="head"><h2>Correction log</h2></div>
+    <div class="card">
+      <div class="scroll"><table id="auditTable"></table></div>
+      <div class="sub">Every correction is listed here with the old value, the new value, who changed it and why. Nothing is overwritten silently.</div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form id="dlgForm" novalidate>
+    <h3>Correct entry <span id="dlgId"></span></h3>
+    <div class="sub" id="dlgInfo"></div>
+    <label><span id="dlgLbl">New value</span><input id="d-val" type="number" step="0.1" inputmode="decimal"></label>
+    <label>Reason for correction (required)<textarea id="d-reason" rows="3"></textarea></label>
+    <div class="err" id="dlgErr" role="alert"></div>
+    <div class="row">
+      <button class="btn ghost" type="button" id="dlgCancel">Cancel</button>
+      <button class="btn" type="submit">Save correction</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+/* ---------- Sample data ---------- */
+var VEH = [
+  {id:"EX-01", name:"Excavator 20T", basis:"hr", norm:14,  base:8,   factor:1.02, src:"tank", meter:4210},
+  {id:"EX-02", name:"Excavator 20T", basis:"hr", norm:14,  base:7.5, factor:1.14, src:"tank", meter:6875},
+  {id:"LD-01", name:"Wheel loader",  basis:"hr", norm:11,  base:6.5, factor:0.99, src:"tank", meter:3120},
+  {id:"DG-01", name:"DG set 125 kVA",basis:"hr", norm:18,  base:5,   factor:1.03, src:"tank", meter:1560},
+  {id:"TP-01", name:"Tipper",        basis:"km", norm:3.5, base:140, factor:1.01, src:"pump", meter:58400},
+  {id:"TP-02", name:"Tipper",        basis:"km", norm:3.5, base:130, factor:1.27, src:"pump", meter:71250},
+  {id:"PK-01", name:"Pickup",        basis:"km", norm:11,  base:60,  factor:1.04, src:"pump", meter:32900}
+];
+var TODAY = "2026-11-26", ENTRY_USER = "Ravi (site storekeeper)", ADMIN_USER = "LK admin";
+var entries = [], seq = 1000, seed = 7;
+function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+function pad(n){ return (n < 10 ? "0" : "") + n; }
+function iso(d){ return "2026-11-" + pad(d); }
+function add(e){ e.id = ++seq; e.versions = []; entries.push(e); return e; }
+function r1(x){ return Math.round(x * 10) / 10; }
+function expLitres(v, usage){ return v.basis === "hr" ? usage * v.norm : usage / v.norm; }
+
+(function seedData(){
+  var tankRate = 88.6;
+  for (var d = 1; d <= 25; d++){
+    var dow = (d - 1) % 7; /* 1 Nov 2026 is a Sunday */
+    if (d === 2 || d === 9 || d === 16 || d === 23){
+      tankRate = r1(88.2 + rnd()) ;
+      add({type:"receipt", date:iso(d), ts:iso(d) + " 10:" + pad(10 + Math.floor(rnd() * 40)), by:ENTRY_USER, litres:3000, rate:tankRate, supplier:"Bulk supplier, inv " + (4400 + d), photo:true});
+    }
+    VEH.forEach(function(v){
+      if (dow === 0 && v.id !== "DG-01") return;
+      var u = v.base * (0.85 + 0.3 * rnd());
+      u = v.basis === "hr" ? Math.round(u * 2) / 2 : Math.round(u);
+      var open = v.meter, close = r1(open + u);
+      v.meter = close;
+      var litres = Math.round(expLitres(v, u) * v.factor * (0.97 + 0.06 * rnd()));
+      var rate = v.src === "tank" ? tankRate : r1(89.1 + rnd() * 0.6);
+      add({type:"issue", veh:v.id, date:iso(d), ts:iso(d) + " 07:" + pad(5 + Math.floor(rnd() * 50)), by:ENTRY_USER, litres:litres, rate:rate, source:v.src, meter:open, photo:true});
+      add({type:"usage", veh:v.id, date:iso(d), ts:iso(d) + " 18:" + pad(5 + Math.floor(rnd() * 50)), by:ENTRY_USER, open:open, close:close});
+    });
+  }
+  /* one seeded correction so the log is not empty */
+  var e = entries.filter(function(x){ return x.type === "issue" && x.veh === "LD-01" && x.date === iso(12); })[0];
+  e.versions.push({field:"Litres", from:e.litres * 10, to:e.litres, by:ADMIN_USER, at:"2026-11-13 09:42", reason:"Typing error, extra zero. Checked against bowser register."});
+})();
+
+/* ---------- Calculations ---------- */
+function vehById(id){ return VEH.filter(function(v){ return v.id === id; })[0]; }
+function inRange(e, from){ return e.date >= from; }
+function summary(from){
+  var per = {}, tot = {litres:0, cost:0, tank:0, pump:0};
+  VEH.forEach(function(v){ per[v.id] = {v:v, litres:0, cost:0, usage:0}; });
+  entries.forEach(function(e){
+    if (!inRange(e, from)) return;
+    if (e.type === "issue"){
+      per[e.veh].litres += e.litres; per[e.veh].cost += e.litres * e.rate;
+      tot.litres += e.litres; tot.cost += e.litres * e.rate; tot[e.source] += e.litres;
+    } else if (e.type === "usage"){ per[e.veh].usage += e.close - e.open; }
+  });
+  var rows = VEH.map(function(v){
+    var p = per[v.id], exp = expLitres(v, p.usage);
+    p.variance = exp > 0 ? p.litres / exp - 1 : 0;
+    p.actual = v.basis === "hr" ? (p.usage ? p.litres / p.usage : 0) : (p.litres ? p.usage / p.litres : 0);
+    p.excess = Math.max(0, p.litres - exp);
+    return p;
+  });
+  tot.flagged = rows.filter(function(p){ return p.variance > 0.10; }).length;
+  tot.excess = rows.reduce(function(s, p){ return s + (p.variance > 0.10 ? p.excess : 0); }, 0);
+  return {rows:rows, tot:tot};
+}
+function tankBalance(){
+  return entries.reduce(function(s, e){
+    if (e.type === "receipt") return s + e.litres;
+    if (e.type === "issue" && e.source === "tank") return s - e.litres;
+    return s;
+  }, 0);
+}
+function daily(from){
+  var map = {};
+  entries.forEach(function(e){
+    if (e.type !== "issue" || !inRange(e, from)) return;
+    if (!map[e.date]) map[e.date] = {date:e.date, tank:0, pump:0};
+    map[e.date][e.source] += e.litres;
+  });
+  return Object.keys(map).sort().map(function(k){ return map[k]; });
+}
+function lastMeter(vid){
+  var u = entries.filter(function(e){ return e.type === "usage" && e.veh === vid; });
+  return u.length ? u[u.length - 1].close : vehById(vid).meter;
+}
+
+/* ---------- Rendering ---------- */
+if (typeof document !== "undefined") (function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var role = "admin", period = "month", etype = "issue", shown = 40, dlgEntry = null;
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function fmt(n, d){ return Number(n).toLocaleString("en-IN", {maximumFractionDigits:d || 0, minimumFractionDigits:d || 0}); }
+  function day(s){ return parseInt(s.slice(8, 10), 10) + " " + MON[parseInt(s.slice(5, 7), 10) - 1]; }
+  function stamp(s){ return day(s) + ", " + s.slice(11); }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function unit(v){ return v.basis === "hr" ? "hrs" : "km"; }
+  function fromDate(){ return period === "month" ? "2026-11-01" : "2026-11-19"; }
+
+  function renderDash(){
+    var s = summary(fromDate()), t = s.tot;
+    $("tiles").innerHTML =
+      tile("Diesel issued", fmt(t.litres) + " L", fmt(t.tank) + " L tank, " + fmt(t.pump) + " L pump") +
+      tile("Fuel spend", "₹" + fmt(t.cost), "Average ₹" + fmt(t.litres ? t.cost / t.litres : 0, 2) + " per litre") +
+      tile("Site tank balance", fmt(tankBalance()) + " L", "Receipts less issues, as of now") +
+      tile("Vehicles above norm", String(t.flagged), "About " + fmt(t.excess) + " L extra, ₹" + fmt(t.excess * (t.litres ? t.cost / t.litres : 0)), t.flagged > 0);
+    var h = "<tr><th>Vehicle</th><th class='r'>Usage</th><th class='r'>Diesel</th><th class='r'>Cost</th><th class='r'>Actual</th><th class='r'>LK norm</th><th>Variance</th></tr>";
+    s.rows.forEach(function(p){
+      var v = p.v, u = v.basis === "hr" ? "L/hr" : "km/L";
+      var cls = p.variance > 0.20 ? "crit" : p.variance > 0.10 ? "warn" : "good";
+      var txt = (p.variance >= 0 ? "+" : "") + fmt(p.variance * 100, 1) + "%" + (cls === "crit" ? " check" : cls === "warn" ? " watch" : " ok");
+      h += "<tr><td><span class='veh'>" + v.id + "</span> <span class='sub'>" + v.name + "</span></td>" +
+        "<td class='r num'>" + fmt(p.usage, v.basis === "hr" ? 1 : 0) + " " + unit(v) + "</td>" +
+        "<td class='r num'>" + fmt(p.litres) + " L</td><td class='r num'>₹" + fmt(p.cost) + "</td>" +
+        "<td class='r num'>" + fmt(p.actual, 2) + " " + u + "</td><td class='r num'>" + fmt(v.norm, 1) + " " + u + "</td>" +
+        "<td><span class='pill " + cls + "'>" + txt + "</span></td></tr>";
+    });
+    $("vehTable").innerHTML = h;
+    renderChart(daily(fromDate()));
+  }
+  function tile(k, v, s, alert){ return "<div class='tile" + (alert ? " alert" : "") + "'><span class='k'>" + k + "</span><span class='v num'>" + v + "</span><span class='s'>" + s + "</span></div>"; }
+  function renderChart(rows){
+    var W = 720, H = 230, L = 44, R = 8, T = 10, B = 26, max = 0;
+    rows.forEach(function(r){ max = Math.max(max, r.tank + r.pump); });
+    var step = max > 600 ? 200 : 100, top = Math.ceil(max / step) * step || step;
+    var pw = W - L - R, ph = H - T - B, bw = pw / Math.max(rows.length, 1);
+    var y = function(v){ return T + ph - v / top * ph; };
+    var s = "<svg viewBox='0 0 " + W + " " + H + "' width='100%' role='img' aria-label='Litres issued per day'>";
+    for (var g = 0; g <= top; g += step){
+      s += "<line x1='" + L + "' x2='" + (W - R) + "' y1='" + y(g) + "' y2='" + y(g) + "' stroke='var(--line)'/>" +
+           "<text x='" + (L - 6) + "' y='" + (y(g) + 4) + "' text-anchor='end'>" + g + "</text>";
+    }
+    rows.forEach(function(r, i){
+      var x = L + i * bw + bw * 0.18, w = bw * 0.64, yt = y(r.tank), yp = y(r.tank + r.pump);
+      s += "<g><title>" + day(r.date) + ": " + fmt(r.tank) + " L tank, " + fmt(r.pump) + " L pump</title>" +
+        "<rect x='" + x + "' y='" + yt + "' width='" + w + "' height='" + (y(0) - yt) + "' fill='var(--accent)'/>" +
+        "<rect x='" + x + "' y='" + yp + "' width='" + w + "' height='" + (yt - yp) + "' fill='var(--pump)'/></g>";
+      if (rows.length <= 10 || i % 3 === 0) s += "<text x='" + (x + w / 2) + "' y='" + (H - 8) + "' text-anchor='middle'>" + day(r.date) + "</text>";
+    });
+    $("chart").innerHTML = s + "</svg>";
+  }
+
+  function details(e){
+    var v = e.veh ? vehById(e.veh) : null;
+    if (e.type === "issue") return fmt(e.litres) + " L from " + (e.source === "tank" ? "site tank" : "outside pump") + " at ₹" + fmt(e.rate, 2) + ", meter " + fmt(e.meter, 1);
+    if (e.type === "usage") return fmt(e.open, 1) + " to " + fmt(e.close, 1) + " = " + fmt(e.close - e.open, 1) + " " + unit(v);
+    return fmt(e.litres) + " L received at ₹" + fmt(e.rate, 2) + ". " + esc(e.supplier || "");
+  }
+  var TYPE = {issue:"Fuel issue", usage:"Daily usage", receipt:"Tank receipt"};
+  function renderLedger(){
+    var fv = $("fl-veh").value, ft = $("fl-type").value;
+    var list = entries.filter(function(e){ return (!fv || e.veh === fv) && (!ft || e.type === ft); }).slice().reverse();
+    var h = "<tr><th>No.</th><th>Date</th><th>Type</th><th>Vehicle</th><th>Details</th><th>Entered by</th><th>Saved at (server)</th><th>Status</th>" + (role === "admin" ? "<th></th>" : "") + "</tr>";
+    list.slice(0, shown).forEach(function(e){
+      h += "<tr><td class='num'>" + e.id + "</td><td>" + day(e.date) + "</td><td>" + TYPE[e.type] + "</td><td class='veh'>" + (e.veh || "Site tank") + "</td><td class='num'>" + details(e) + "</td><td>" + esc(e.by) + "</td><td class='num'>" + stamp(e.ts) + "</td>" +
+        "<td><span class='pill lock'>Locked</span>" + (e.versions.length ? " <span class='pill warn'>Corrected</span>" : "") + "</td>" +
+        (role === "admin" ? "<td><button class='btn ghost small' type='button' data-fix='" + e.id + "'>Correct</button></td>" : "") + "</tr>";
+    });
+    $("ledgerTable").innerHTML = h;
+    $("moreBtn").classList.toggle("hide", list.length <= shown);
+    $("ledgerNote").textContent = role === "admin"
+      ? "As LK admin you can correct an entry. A reason is required and the original value is kept in the correction log."
+      : "As the site entry person you can view entries but cannot edit or delete them. Ask the LK admin for a correction.";
+  }
+  function renderAudit(){
+    var rows = [];
+    entries.forEach(function(e){ e.versions.forEach(function(c){ rows.push({e:e, c:c}); }); });
+    rows.sort(function(a, b){ return a.c.at < b.c.at ? 1 : -1; });
+    var h = "<tr><th>Entry</th><th>Vehicle</th><th>Field</th><th class='r'>Original</th><th class='r'>Corrected to</th><th>By</th><th>When</th><th>Reason</th></tr>";
+    rows.forEach(function(r){
+      h += "<tr><td class='num'>" + r.e.id + " <span class='sub'>" + TYPE[r.e.type] + ", " + day(r.e.date) + "</span></td><td class='veh'>" + (r.e.veh || "Site tank") + "</td><td>" + r.c.field + "</td><td class='r num'>" + fmt(r.c.from, 1) + "</td><td class='r num'>" + fmt(r.c.to, 1) + "</td><td>" + esc(r.c.by) + "</td><td class='num'>" + stamp(r.c.at) + "</td><td style='white-space:normal;min-width:220px'>" + esc(r.c.reason) + "</td></tr>";
+    });
+    $("auditTable").innerHTML = rows.length ? h : "<tr><td>No corrections yet.</td></tr>";
+  }
+
+  /* ---------- Entry form ---------- */
+  function show(id, on){ $(id).classList.toggle("hide", !on); }
+  function syncForm(){
+    var v = vehById($("f-veh").value), isI = etype === "issue", isU = etype === "usage", isR = etype === "receipt";
+    show("l-veh", !isR); show("l-src", isI); show("l-litres", !isU); show("l-meter", isI);
+    show("l-open", isU); show("l-close", isU); show("l-supplier", isR); show("l-photo", !isU);
+    show("l-rate", isR || (isI && $("f-src").value === "pump"));
+    var u = v.basis === "hr" ? "hour meter" : "odometer, km";
+    $("meterLbl").textContent = "Reading at fill (" + u + ")";
+    $("openLbl").textContent = "Opening reading (" + u + ", from last entry)";
+    $("closeLbl").textContent = "Closing reading (" + u + ")";
+    $("f-open").value = lastMeter(v.id);
+    show("adminEntryNote", role === "admin");
+  }
+  function nowStamp(){ var d = new Date(); return TODAY + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function submitEntry(ev){
+    ev.preventDefault();
+    var err = "", v = vehById($("f-veh").value), by = role === "admin" ? ADMIN_USER : ENTRY_USER;
+    var litres = parseFloat($("f-litres").value), rate = parseFloat($("f-rate").value), e;
+    if (etype === "issue"){
+      var src = $("f-src").value, meter = parseFloat($("f-meter").value);
+      if (!(litres > 0)) err = "Enter the litres issued.";
+      else if (src === "pump" && !(rate > 0)) err = "Enter the rate per litre from the bill.";
+      else if (isNaN(meter) || meter < lastMeter(v.id)) err = "Reading cannot be lower than the last recorded reading (" + lastMeter(v.id) + ").";
+      else if (src === "tank" && litres > tankBalance()) err = "Site tank has only " + fmt(tankBalance()) + " L. Check the litres.";
+      if (!err){
+        if (src === "tank"){ var rc = entries.filter(function(x){ return x.type === "receipt"; }); rate = rc[rc.length - 1].rate; }
+        e = add({type:"issue", veh:v.id, date:TODAY, ts:nowStamp(), by:by, litres:litres, rate:rate, source:src, meter:meter, photo:$("f-photo").files.length > 0});
+      }
+    } else if (etype === "usage"){
+      var open = lastMeter(v.id), close = parseFloat($("f-close").value);
+      if (isNaN(close) || close <= open) err = "Closing reading must be higher than the opening reading (" + open + ").";
+      else if (v.basis === "hr" && close - open > 24) err = "A vehicle cannot run more than 24 hours in a day. Check the reading.";
+      if (!err) e = add({type:"usage", veh:v.id, date:TODAY, ts:nowStamp(), by:by, open:open, close:close});
+    } else {
+      if (!(litres > 0)) err = "Enter the litres received.";
+      else if (!(rate > 0)) err = "Enter the rate per litre from the invoice.";
+      if (!err) e = add({type:"receipt", date:TODAY, ts:nowStamp(), by:by, litres:litres, rate:rate, supplier:$("f-supplier").value.trim(), photo:$("f-photo").files.length > 0});
+    }
+    $("formErr").textContent = err;
+    if (err){ $("formOk").classList.remove("on"); return; }
+    $("entryForm").reset(); syncForm();
+    $("formOk").textContent = "Entry " + e.id + " saved and locked at " + stamp(e.ts) + ". It can no longer be edited by the entry person.";
+    $("formOk").classList.add("on");
+    renderAll();
+  }
+
+  /* ---------- Admin correction ---------- */
+  function openFix(id){
+    dlgEntry = entries.filter(function(e){ return e.id === id; })[0];
+    var isU = dlgEntry.type === "usage";
+    $("dlgId").textContent = dlgEntry.id;
+    $("dlgInfo").textContent = TYPE[dlgEntry.type] + ", " + (dlgEntry.veh || "Site tank") + ", " + day(dlgEntry.date) + ". Current: " + details(dlgEntry).replace(/&amp;/g, "&");
+    $("dlgLbl").textContent = isU ? "Corrected closing reading" : "Corrected litres";
+    $("d-val").value = isU ? dlgEntry.close : dlgEntry.litres;
+    $("d-reason").value = ""; $("dlgErr").textContent = "";
+    $("dlg").showModal();
+  }
+  function saveFix(ev){
+    ev.preventDefault();
+    var e = dlgEntry, val = parseFloat($("d-val").value), reason = $("d-reason").value.trim(), err = "";
+    var isU = e.type === "usage", old = isU ? e.close : e.litres, next = null;
+    if (isU){
+      var same = entries.filter(function(x){ return x.type === "usage" && x.veh === e.veh; });
+      next = same[same.indexOf(e) + 1] || null;
+    }
+    if (isNaN(val) || val <= 0) err = "Enter a valid value.";
+    else if (val === old) err = "The value is unchanged.";
+    else if (isU && val <= e.open) err = "Closing reading must be higher than the opening reading (" + e.open + ").";
+    else if (isU && next && val >= next.close) err = "This would overlap the next day's closing reading (" + next.close + ").";
+    else if (reason.length < 5) err = "Give a reason for the correction.";
+    $("dlgErr").textContent = err;
+    if (err) return;
+    e.versions.push({field:isU ? "Closing reading" : "Litres", from:old, to:val, by:ADMIN_USER, at:nowStamp(), reason:reason});
+    if (isU){ e.close = val; if (next) next.open = val; } else e.litres = val;
+    $("dlg").close(); renderAll();
+  }
+
+  /* ---------- Wiring ---------- */
+  function renderAll(){ renderDash(); renderLedger(); renderAudit(); }
+  function seg(id, attr, cb){
+    $(id).addEventListener("click", function(ev){
+      var b = ev.target.closest("button"); if (!b) return;
+      Array.prototype.forEach.call($(id).children, function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      cb(b.getAttribute(attr));
+    });
+  }
+  function route(){
+    var name = (location.hash || "").replace("#", ""), views = ["dashboard", "entry", "ledger", "audit"];
+    if (views.indexOf(name) < 0) name = role === "entry" ? "entry" : "dashboard";
+    views.forEach(function(v){ $("v-" + v).classList.toggle("on", v === name); });
+    Array.prototype.forEach.call(document.querySelectorAll("nav.tabs a"), function(a){
+      if (a.getAttribute("data-view") === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+  }
+  var opts = VEH.map(function(v){ return "<option value='" + v.id + "'>" + v.id + " · " + v.name + "</option>"; }).join("");
+  $("f-veh").innerHTML = opts; $("fl-veh").innerHTML = "<option value=''>All vehicles</option>" + opts;
+  seg("roleSeg", "data-role", function(r){ role = r; syncForm(); renderLedger(); if (!location.hash) route(); });
+  seg("periodSeg", "data-p", function(p){ period = p; renderDash(); });
+  seg("typeSeg", "data-t", function(t){ etype = t; $("formErr").textContent = ""; $("formOk").classList.remove("on"); syncForm(); });
+  $("f-veh").addEventListener("change", syncForm); $("f-src").addEventListener("change", syncForm);
+  $("entryForm").addEventListener("submit", submitEntry);
+  $("fl-veh").addEventListener("change", function(){ shown = 40; renderLedger(); });
+  $("fl-type").addEventListener("change", function(){ shown = 40; renderLedger(); });
+  $("moreBtn").addEventListener("click", function(){ shown += 80; renderLedger(); });
+  $("ledgerTable").addEventListener("click", function(ev){ var b = ev.target.closest("[data-fix]"); if (b && role === "admin") openFix(parseInt(b.getAttribute("data-fix"), 10)); });
+  $("dlgForm").addEventListener("submit", saveFix);
+  $("dlgCancel").addEventListener("click", function(){ $("dlg").close(); });
+  window.addEventListener("hashchange", route);
+  syncForm(); renderAll(); route();
+})();
+else {
+  var s = summary("2026-11-01");
+  console.log(JSON.stringify({n:entries.length, tot:s.tot, bal:tankBalance(), rows:s.rows.map(function(p){ return [p.v.id, r1(p.usage), p.litres, r1(p.variance * 100)]; }), days:daily("2026-11-19").length}));
+}
+</script>
+</body>
+</html>
